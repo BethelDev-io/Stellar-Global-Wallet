@@ -16,6 +16,14 @@ npm run type-check
 The `.env.example` points at a real testnet contract with a demo user, so read
 endpoints work without deploying anything.
 
+## Network enforcement
+
+Every submit path validates the request envelope against the configured
+network passphrase via `src/utils/networkCheck.ts` and
+`src/utils/networkScope.ts`. Envelopes signed for a different network (for
+example a mainnet envelope sent to a testnet deployment) are rejected before
+they reach the network, so mixed-network requests cannot be submitted.
+
 ## Migrations
 
 Database migrations live in `src/migrations` and are applied by
