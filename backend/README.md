@@ -16,29 +16,38 @@ npm run type-check
 The `.env.example` points at a real testnet contract with a demo user, so read
 endpoints work without deploying anything.
 
-## Network enforcement
+## Startup configuration validation
 
-Every submit path validates the request envelope against the configured
-network passphrase via `src/utils/networkCheck.ts` and
-`src/utils/networkScope.ts`. Envelopes signed for a different network (for
-example a mainnet envelope sent to a testnet deployment) are rejected before
-they reach the network, so mixed-network requests cannot be submitted.
+On startup the service validates every environment variable against a schema
+and prints a redacted summary of the resolved configuration (secrets and
+tokens are masked).
 
-## Migrations
+- **Unknown variables fail fast.** Any variable using the project's expected
+  prefix that is not part of the schema (for example a typo such as
+  `STELLAR_CONTRACT_IDD`) is reported with a clear error and the process exits
+  instead of silently falling back to defaults.
+- **Redacted summary.** Validated values are logged at startup with sensitive
+  fields masked, so misconfiguration is visible without leaking secrets.
 
-Database migrations live in `src/migrations` and are applied by
-`src/migrations/runner.ts`. The runner takes an advisory lock so concurrent
-instances cannot apply migrations at the same time.
+## Database observability
 
-```bash
-npm run migrate                 # apply pending up migrations
-npm run migrate -- --dry-run    # print pending migrations/SQL without applying
-npm run migrate -- --down       # roll back the most recent migration
-```
+The DB layer (`src/db.ts`) exposes connection pool metrics and logs slow
+queries so pool exhaustion and pathological queries are visible in production.
 
-Each migration ships with a matching `down` script so a failed deploy can be
-rolled back. `--dry-run` reports the migrations and SQL that would run and
-never mutates the database.
+### Pool metrics
+
+Pool gauges are reported for the connection pool:
+
+- `db_pool_total` — total connections in the pool.
+- `db_pool_idle` — idle connections available for checkout.
+- `db_pool_waiting` — requests waiting for a connection (non-zero indicates
+  pool exhaustion).
+
+### Slow query logging
+
+Queries whose execution time exceeds a configurable threshold are logged with
+their duration and query text. Configure the threshold via the
+`DB_SLOW_QUERY_THRESHOLD_MS` environment variable (defaults to `500` ms).
 
 ## Testnet reset handling
 
